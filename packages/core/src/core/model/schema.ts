@@ -248,8 +248,10 @@ const nodes: Record<string, NodeSpec> = {
       if (a.rowspan !== 1) attrs.rowspan = String(a.rowspan);
       if (a.placeholder) attrs.class += ' ml-dx-cell-placeholder';
       const css: string[] = [];
-      if (a.shading) css.push(`background-color: #${a.shading}`);
-      if (a.vAlign) css.push(`vertical-align: ${a.vAlign === 'center' ? 'middle' : a.vAlign}`);
+      const bg = hexColor(a.shading ?? undefined);
+      if (bg) css.push(`background-color: ${bg}`);
+      const vAlign = a.vAlign === 'center' ? 'middle' : a.vAlign === 'top' || a.vAlign === 'bottom' ? a.vAlign : null;
+      if (vAlign) css.push(`vertical-align: ${vAlign}`);
       if (a.noWrap) css.push('white-space: nowrap');
       if (css.length) attrs.style = join(css);
       return ['td', attrs, 0];
@@ -607,7 +609,7 @@ const marks: Record<string, MarkSpec> = {
 
   shading: {
     attrs: { fill: { default: 'FFFF00' } },
-    toDOM: (mark) => ['span', { style: `background-color: #${mark.attrs.fill}` }, 0],
+    toDOM: (mark) => ['span', { style: `background-color: ${hexColor(mark.attrs.fill) ?? 'transparent'}` }, 0],
     parseDOM: [
       {
         style: 'background-color',

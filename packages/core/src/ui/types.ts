@@ -81,7 +81,7 @@ export interface MarginlineOptions {
   storageKey?: string;
   /** Keeps unsaved changes in an IndexedDB database of this name and offers to recover them. */
   autosave?: string;
-  /** With `autosave`: offer recovery when the editor starts without a document or room (default true). */
+  /** With `autosave`: offer to recover unsaved changes at start (by default when no document or room is given). */
   offerRecovery?: boolean;
   /** Base URL of the sharing relay (default `/collab`, served by @marginline/relay). */
   relay?: string;

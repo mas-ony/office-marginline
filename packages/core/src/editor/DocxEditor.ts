@@ -349,7 +349,8 @@ export class DocxEditor {
     this.emit('change', { dirty: false });
   }
 
-  private markDirty() {
+  /** Mark the document as changed since it was last saved. */
+  markDirty() {
     if (!this.dirty) {
       this.dirty = true;
       this.emit('change', { dirty: true });

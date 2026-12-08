@@ -5,6 +5,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 type Ed = {
   fileName: string;
+  dirty: boolean;
   view: { state: { doc: { textContent: string }; selection: { from: number } } };
   focus(): void;
   pageCount: number;
@@ -251,4 +252,24 @@ export async function editHeader(page: Page, index: number) {
   // An empty header has no height; just above it is still the top margin.
   await page.mouse.dblclick(box.x + 20, box.height ? box.y + box.height / 2 : box.y - 4);
   await expect(page.locator('.ml-dx-hf-active .ml-dx-hf-bar')).toBeVisible();
+}
+
+/** How many recovery copies the app keeps (its database is opened the way the app opens it). */
+export function recoveryCopies(page: Page): Promise<number> {
+  return page.evaluate(
+    (name) =>
+      new Promise<number>((resolve, reject) => {
+        const req = indexedDB.open(name, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('autosave');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const count = db.transaction('autosave').objectStore('autosave').count();
+          count.onsuccess = () => resolve(count.result);
+          count.onerror = () => reject(count.error);
+          db.close();
+        };
+      }),
+    'marginline',
+  );
 }

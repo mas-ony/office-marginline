@@ -1,5 +1,5 @@
 import { parseIntSafe, parseMeasure, parseOnOff } from '../ooxml/units';
-import { attr, child, childrenNamed, elements, parseFragment, parseXml, serializeXml, type XmlElement } from '../xml/xml';
+import { attr, child, childrenNamed, elements, escapeAttr, parseFragment, parseXml, serializeXml, type XmlElement } from '../xml/xml';
 import { WORD_IGNORABLE, WORD_ROOT_PREFIXES, NS } from '../xml/namespaces';
 import { mergeParaProps, mergeRunProps, parseBorders, parseParaProps, parseRunProps, parseShading } from './props';
 import type { BoxBorders, ParaProps, RunProps } from './types';
@@ -344,9 +344,10 @@ export function builtinStyleRun(id: string): RunProps | undefined {
 
 /** Default styles.xml for new documents. */
 export function defaultStylesXml(font = 'Calibri'): string {
+  const fontName = escapeAttr(font);
   const body = [
     '<w:docDefaults>',
-    `<w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="Times New Roman"/><w:kern w:val="2"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>`,
+    `<w:rPrDefault><w:rPr><w:rFonts w:ascii="${fontName}" w:eastAsia="${fontName}" w:hAnsi="${fontName}" w:cs="Times New Roman"/><w:kern w:val="2"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>`,
     '<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault>',
     '</w:docDefaults>',
     ...['Normal', 'DefaultParagraphFont', 'TableNormal', 'NoList', 'Title', 'Subtitle', 'Heading1', 'Heading2', 'Heading3', 'Heading4', 'Heading5', 'ListParagraph', 'TableGrid', 'Hyperlink', 'Header', 'Footer'].map((id) => BUILTIN_STYLES[id]),

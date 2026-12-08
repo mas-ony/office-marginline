@@ -29,10 +29,11 @@ python3 -m http.server -d node_modules/marginline/dist 8080    # then open http:
 
 Serve it over HTTP: browsers do not run its scripts from a `file://` address.
 
-Over HTTPS (or on `localhost`) the app also works offline and can be installed, and an installed
-app opens DOCX files from the system's "Open with". Over plain HTTP, such as a local network
-address, the clipboard API, file pickers, the share sheet and offline use are not available, and
-the app works without them.
+Over HTTPS (or on `localhost`) the app can be installed, and once it has been opened it also works
+offline: its service worker keeps a copy of the app's files, the examples included (about 6.1 MB);
+other files, such as one named by `?src=`, need the network. An installed app opens DOCX files from
+the system's "Open with". Over plain HTTP, such as a local network address, the clipboard API, file
+pickers, the share sheet and offline use are not available, and the app works without them.
 
 ## Files
 
@@ -81,9 +82,10 @@ await new Marginline({ document: './examples/template.docx', documentMode: 'sugg
 
 ## Storage
 
-The app keeps unsaved work in IndexedDB (the database `marginline`) and offers to recover it on the
-next visit. It keeps its settings (theme, appearance, ruler and the user's name) in localStorage
-under `marginline-` keys, and its offline copy in the cache `marginline-v1`. Copies served from the
+The app keeps unsaved work in IndexedDB (the database `marginline`, a copy per tab) and, on the
+next visit (a reload included), offers to recover the work of a tab that was closed or lost. It
+keeps its settings (theme, appearance, ruler and the user's name) in localStorage under
+`marginline-` keys, and its offline copy in the cache `marginline-v2`. Copies served from the
 same origin share them.
 
 ## Browsers

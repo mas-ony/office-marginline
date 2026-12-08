@@ -31,12 +31,13 @@ const FONT_FALLBACKS: Record<string, string[]> = {
 const SERIF_HINT = /serif|roman|times|georgia|garamond|cambria|caladea|book|minion|palatino|baskerville|century|bookman|tinos/i;
 const MONO_HINT = /mono|courier|consolas|console|code|cousine/i;
 
+/** A font name for CSS, without the characters that would end its quotes and add rules of its own. */
 function quoteFont(name: string): string {
   return /^[a-zA-Z-]+$/.test(name) && !['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui'].includes(name)
     ? name
     : name === 'serif' || name === 'sans-serif' || name === 'monospace' || name === 'system-ui'
       ? name
-      : `"${name.replace(/"/g, '')}"`;
+      : `"${name.replace(/["\\\x00-\x1f\x7f]/g, '')}"`;
 }
 
 /** A CSS font-family stack for a Word font name. */
@@ -230,7 +231,9 @@ export function bordersCss(b: BoxBorders | undefined | null): string[] {
 
 /** Paragraph shading: the spacing before and after stays unshaded. */
 export function shadingCss(fill: string | null | undefined): string[] {
-  return fill ? [`background-color: #${fill}`, '--ml-dx-ob: 1', '--ml-dx-oa: 1'] : [];
+  // Only a colour may reach the CSS: the value comes from the file or from a guest's edits.
+  const color = hexColor(fill ?? undefined);
+  return color ? [`background-color: ${color}`, '--ml-dx-ob: 1', '--ml-dx-oa: 1'] : [];
 }
 
 export function cssIdent(id: string): string {

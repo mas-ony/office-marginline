@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { body, caretAfter, docText, downloadOf, editHeader, editorValue, fileName, loadFixture, openApp, openDrawings, openFixture, openFloatingPicture, pdfStreams, picturePlace, printedPages, selectWord, wordPoint } from './helpers';
+import { body, caretAfter, docText, downloadOf, editHeader, editorValue, fileName, loadFixture, openApp, openDrawings, openFixture, openFloatingPicture, pdfStreams, picturePlace, printedPages, recoveryCopies, selectWord, wordPoint } from './helpers';
 
 test.describe('desktop', () => {
   test('types and formats text from the toolbar', async ({ page }) => {
@@ -216,6 +216,81 @@ test.describe('desktop', () => {
     await openFloatingPicture(page, 'topAndBottom', 'right');
     await picture.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await picturePlace(page, picture)).right).toBeCloseTo(0, 0);
+  });
+
+  test('recovers the work of a lost tab, still unsaved, and leaves open tabs\' copies alone', async ({ page, context }) => {
+    await openApp(page);
+    await body(page).click();
+    await page.keyboard.type('Work of the first tab');
+    await expect.poll(() => recoveryCopies(page)).toBe(1);
+
+    // Another tab does not offer the copy of a tab that is still open, and opening a document there keeps it.
+    const second = await context.newPage();
+    await second.goto('/');
+    await second.waitForFunction(() => !!(window as unknown as { docxEditor?: unknown }).docxEditor);
+    await second.waitForTimeout(1000);
+    await expect(second.getByRole('button', { name: 'Recover', exact: true })).toHaveCount(0);
+    await second.getByTestId('examples').click();
+    await second.getByTestId('example-agreement').click();
+    await expect.poll(() => fileName(second)).toBe('agreement.docx');
+    await second.waitForTimeout(500);
+    expect(await recoveryCopies(second)).toBe(1);
+    await second.close();
+
+    // The first tab is lost without a warning; the next tab offers its work.
+    await page.close();
+    const third = await context.newPage();
+    await third.goto('/');
+    await third.waitForFunction(() => !!(window as unknown as { docxEditor?: unknown }).docxEditor);
+    // Changes typed here first are not replaced without asking.
+    const recover = third.getByRole('button', { name: 'Recover', exact: true });
+    await expect(recover).toBeVisible();
+    await body(third).click();
+    await third.keyboard.press('Control+End');
+    await third.keyboard.type('Typed here first');
+    third.once('dialog', (d) => void d.dismiss());
+    await recover.click();
+    expect(await docText(third)).toContain('Typed here first');
+    third.once('dialog', (d) => void d.accept());
+    await recover.click();
+    await expect.poll(() => docText(third)).toContain('Work of the first tab');
+    // Still unsaved, so closing the tab warns, and the copy stays until it is saved.
+    expect(await editorValue(third, (e) => e.dirty)).toBe(true);
+    await third.waitForTimeout(500);
+    expect(await recoveryCopies(third)).toBe(1);
+  });
+
+  test('a save right after typing leaves no recovery copy', async ({ page }) => {
+    await openApp(page);
+    await body(page).click();
+    await page.keyboard.type('Saved at once');
+    await page.getByTestId('export').click();
+    await downloadOf(page, () => page.getByTestId('export-docx').click());
+    // Longer than the autosave delay that started with the typing.
+    await page.waitForTimeout(3000);
+    expect(await editorValue(page, (e) => e.dirty)).toBe(false);
+    expect(await recoveryCopies(page)).toBe(0);
+  });
+
+  test('a document opened by address offers its unsaved changes after a reload', async ({ page }) => {
+    // Leaving with unsaved changes asks first.
+    page.on('dialog', (d) => void d.accept());
+    await page.goto('/?src=/examples/formatting.docx');
+    await page.waitForFunction(() => !!(window as unknown as { docxEditor?: unknown }).docxEditor);
+    await expect.poll(() => fileName(page)).toBe('formatting.docx');
+    await body(page).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('Typed before the reload');
+    await expect.poll(() => recoveryCopies(page)).toBe(1);
+    await page.reload();
+    await page.waitForFunction(() => !!(window as unknown as { docxEditor?: unknown }).docxEditor);
+    await expect.poll(() => fileName(page)).toBe('formatting.docx');
+    // The address opened the file again, without the changes; they are offered.
+    const recover = page.getByRole('button', { name: 'Recover', exact: true });
+    await expect(recover).toBeVisible();
+    expect(await docText(page)).not.toContain('Typed before the reload');
+    await recover.click();
+    await expect.poll(() => docText(page)).toContain('Typed before the reload');
   });
 
   test('adds a comment from the selection bubble, replies and resolves it', async ({ page }) => {
@@ -466,5 +541,21 @@ test.describe('desktop', () => {
     expect(pageNo).toBeGreaterThan(1);
     await expect(fields.first()).toHaveText(String(pageNo));
     await expect(fields.nth(1)).toHaveText(String(await editorValue(page, (e) => e.pageCount)));
+  });
+
+  test('sending the file to another app leaves the changes unsaved', async ({ page }) => {
+    // A browser that shares files, where the person backs out in the other app.
+    await page.addInitScript(() => {
+      const nav = navigator as Navigator & { sent?: number };
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async () => void (nav.sent = (nav.sent ?? 0) + 1) });
+    });
+    await openApp(page);
+    await body(page).click();
+    await page.keyboard.type('Sent, not saved');
+    await page.getByTestId('export').click();
+    await page.getByTestId('export-share').click();
+    await expect.poll(() => page.evaluate(() => (navigator as Navigator & { sent?: number }).sent)).toBe(1);
+    expect(await editorValue(page, (e) => e.dirty)).toBe(true);
   });
 });

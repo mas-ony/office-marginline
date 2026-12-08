@@ -17,8 +17,8 @@ and the tests.
 | Export DOCX | Comments with replies and resolved state, tracked changes with authors and dates, fields, bookmarks and notes are written to the file; everything the editor does not change is kept |
 | Export PDF | Written in the browser, offline: embedded TrueType subsets with Unicode text, links; right-to-left, complex-script and CJK words are drawn as images |
 | Print | The print layout through the browser's print dialog |
-| Autosave and recovery | A copy in IndexedDB, offered back with a restore banner |
-| Installable app, offline | PWA with a `.docx` file handler (offline caching needs HTTPS or localhost) |
+| Autosave and recovery | Each tab keeps a copy of its unsaved changes in IndexedDB; a tab that starts offers back the copy of a tab that was closed or lost (also when the address opens a document, as after a reload), with a restore banner (Recover asks first when the tab has unsaved changes), and the recovered work stays unsaved |
+| Installable app, offline | PWA with a `.docx` file handler; once opened, the whole app works offline, the examples included (the service worker needs HTTPS or localhost) |
 | Long documents | The 300-page example opens in about a second |
 
 ## Header

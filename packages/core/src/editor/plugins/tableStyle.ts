@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { DocxDocument } from '../../core/document';
-import { borderCss, runPropsCss, spacingCss } from '../../core/model/css';
+import { borderCss, hexColor, runPropsCss, spacingCss } from '../../core/model/css';
 import { mergeParaProps, mergeRunProps } from '../../core/model/props';
 import type { CellMargins, TableStyleBlock } from '../../core/model/styles';
 import type { BorderSpec, BoxBorders, ParaProps, RunProps } from '../../core/model/types';
@@ -121,8 +121,8 @@ function tableDecorations(table: PMNode, pos: number, docx: DocxDocument, decos:
     css.push(
       `padding: ${twipsToPt(cm.top ?? 0)}pt ${twipsToPt(cm.right ?? 108)}pt ${twipsToPt(cm.bottom ?? 0)}pt ${twipsToPt(cm.left ?? 108)}pt`,
     );
-    const bg = ca.shading ?? shading;
-    if (bg) css.push(`background-color: #${bg}`);
+    const bg = hexColor(ca.shading ?? shading ?? undefined);
+    if (bg) css.push(`background-color: ${bg}`);
     css.push(...runPropsCss(rPr));
     const cellPos = pos + 1 + cellOffset;
     decos.push(Decoration.node(cellPos, cellPos + cell.nodeSize, {

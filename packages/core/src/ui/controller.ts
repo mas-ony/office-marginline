@@ -9,7 +9,7 @@ import { type DocumentInput, type DocumentSource, documentOf, DOCX_MIME, downloa
 import { type CollabOptions, CollabSession } from '../collab/session';
 import { wordAt } from '../editor/commands';
 import { DocxEditor } from '../editor/DocxEditor';
-import { type AutosaveRecord, clearAutosave, loadAutosave, saveAutosave } from './autosave';
+import { adoptAutosave, type AutosaveCopy, clearAutosave, discardAutosave, loadAutosave, saveAutosave } from './autosave';
 import { matchesMedia, MOBILE_QUERY, watchMedia } from './dom';
 import { EditorStore } from './store';
 import {
@@ -118,7 +118,7 @@ export class MarginlineUI implements UIControls {
   private input: HTMLInputElement | null = null;
   private hostRef: MarginlineHost | null = null;
   private session: CollabSession | null = null;
-  private recovery: AutosaveRecord | null = null;
+  private recovery: AutosaveCopy | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private shareSupported: boolean | null = null;
@@ -255,16 +255,22 @@ export class MarginlineUI implements UIControls {
 
   closeHeaderFooterMenu = () => this.set({ hfMenu: null });
 
-  /** Open the unsaved work autosave found. */
+  /** Open the unsaved work autosave found. It stays unsaved, and its copy stays until it is saved. */
   recover = () => {
     const r = this.recovery;
-    if (r) this.openBytes(r.bytes, r.fileName);
+    const db = this.options.autosave;
+    if (!r || !db || !this.confirmDiscard() || !this.openBytes(r.bytes, r.fileName, true)) return;
+    this.recovery = null;
+    this.set({ restore: null });
+    void adoptAutosave(db, r);
+    this.editor?.markDirty();
   };
 
   discardRecovery = () => {
+    const r = this.recovery;
     this.recovery = null;
     this.set({ restore: null });
-    if (this.options.autosave) void clearAutosave(this.options.autosave);
+    if (r && this.options.autosave) void discardAutosave(this.options.autosave, r);
   };
 
   /** Ask before replacing a document with unsaved changes. */
@@ -293,14 +299,16 @@ export class MarginlineUI implements UIControls {
     this.openBytes(bytes, name ?? (source as File).name ?? 'Document.docx');
   };
 
-  openBytes(bytes: Uint8Array, name: string): boolean {
+  openBytes(bytes: Uint8Array, name: string, keepRecovery = false): boolean {
     const ed = this.editor;
     if (!ed) return false;
     try {
       ed.load(bytes, name);
-      this.recovery = null;
-      this.set({ restore: null });
-      if (this.options.autosave) void clearAutosave(this.options.autosave);
+      if (!keepRecovery) {
+        this.recovery = null;
+        this.set({ restore: null });
+        if (this.options.autosave) void clearAutosave(this.options.autosave);
+      }
       return true;
     } catch (e) {
       this.notice(describeError(e, name));
@@ -336,9 +344,9 @@ export class MarginlineUI implements UIControls {
   private async offerRecovery() {
     const db = this.options.autosave;
     const ed = this.editor;
-    if (!db || this.options.offerRecovery === false) return;
-    const rec = await loadAutosave(db);
-    if (this.editor !== ed || !rec || Date.now() - rec.savedAt >= RECOVERY_MS) return;
+    if (!db) return;
+    const rec = await loadAutosave(db, RECOVERY_MS);
+    if (this.editor !== ed || !rec) return;
     this.recovery = rec;
     this.set({ restore: { fileName: rec.fileName, savedAt: rec.savedAt } });
   }
@@ -424,8 +432,8 @@ export class MarginlineUI implements UIControls {
       const ed = this.editor;
       if (!ed) return;
       try {
+        // Not a save: the person may back out in the other app, so the changes stay unsaved.
         await navigator.share({ files: [new File([ed.exportBlob()], ed.fileName, { type: DOCX_MIME })], title: ed.fileName });
-        this.afterSave(ed);
       } catch (e) {
         if ((e as DOMException)?.name !== 'AbortError') this.notice(`Sharing failed: ${(e as Error).message}`);
       }
@@ -581,6 +589,8 @@ export class MarginlineUI implements UIControls {
         if (!dirty || !db) return;
         if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
         this.autosaveTimer = setTimeout(() => {
+          // Saved since the last change: no copy.
+          if (!ed.dirty) return;
           try {
             void saveAutosave(db, { fileName: ed.fileName, bytes: ed.exportDocx(), savedAt: Date.now() });
           } catch {
@@ -653,8 +663,12 @@ export class MarginlineUI implements UIControls {
     if (this.editor !== ed) return;
     const o = this.options;
     if (o.room) await this.joinRoom(o.room);
-    else if (o.document) await this.openDocument(o.document);
-    else void this.offerRecovery();
+    else {
+      if (o.document) await this.openDocument(o.document);
+      // After the document, whose opening takes the offer away. With a document only when asked:
+      // after a reload, an address opens it again without the unsaved changes.
+      if (o.offerRecovery ?? !o.document) void this.offerRecovery();
+    }
     if (this.editor !== ed) return;
     // The page API applies the document mode, viewing options and title.
     const api = new Marginline({ documentMode: o.documentMode, viewing: o.viewing, title: o.title }, this.hostRef!);

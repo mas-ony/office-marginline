@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { createBlankDocx } from '../../src/core/blank';
 import { exportDocx } from '../../src/core/export/exporter';
 import { importDocx } from '../../src/core/import/importer';
-import { parseXml } from '../../src/core/xml/xml';
+import { attr, findFirst, parseXml } from '../../src/core/xml/xml';
 import { example, fixture, nodesOfType, stableJson } from './helpers';
 
 function hasPandoc(): boolean {
@@ -92,11 +93,27 @@ describe('export details', () => {
     expect(strFromU8(files['docProps/core.xml'])).toContain('2025-01-01T00:00:00Z');
   });
 
+  it('writes an author name with $ signs as typed', () => {
+    const blank = importDocx(createBlankDocx());
+    const core = strFromU8(unzipSync(exportDocx(blank, blank.body, { author: "A$'B$&" }))['docProps/core.xml']);
+    expect(core).toContain("<cp:lastModifiedBy>A$'B$&amp;</cp:lastModifiedBy>");
+  });
+
   it('keeps images and relationships consistent', () => {
     const rels = strFromU8(files['word/_rels/document.xml.rels']);
     const embed = /r:embed="([^"]+)"/.exec(documentXml)?.[1];
     expect(rels).toContain(`Id="${embed}"`);
     expect(files['word/media/image1.png']).toBeTruthy();
     expect(nodesOfType(doc.body, 'image')).toHaveLength(1);
+  });
+});
+
+describe('new documents', () => {
+  it('writes a font name with quotes and ampersands as given', () => {
+    const font = 'Font "A" & <B>';
+    const files = unzipSync(createBlankDocx({ font }));
+    const root = (path: string) => parseXml(strFromU8(files[path])).root;
+    expect(attr(findFirst(root('word/fontTable.xml'), 'w:font'), 'w:name')).toBe(font);
+    expect(attr(findFirst(root('word/styles.xml'), 'w:rFonts'), 'w:ascii')).toBe(font);
   });
 });

@@ -63,7 +63,7 @@ editor.destroy();
 | `theme`, `colorScheme` | `'modern'`, `'docs'`, `'word'` or `'blueprint'`; `'system'`, `'light'` or `'dark'` |
 | `examples` | Documents for the Examples menu (no menu without them) |
 | `storageKey` | Keep the theme, appearance, ruler and the user's name in localStorage |
-| `autosave`, `offerRecovery` | Keep unsaved work in IndexedDB and offer to recover it |
+| `autosave`, `offerRecovery` | Keep unsaved work in the IndexedDB database of this name; offer to recover it at start (by default when no document or room is given) |
 | `relay`, `shareLink`, `room` | Sharing: the relay's URL (default `/collab`), the link to a room, a room to join at start |
 | `files` | Replace some of the file actions (New, Upload, the examples, Export DOCX and PDF, Print, Send) |
 | `globalShortcuts` | Handle Ctrl+F and Ctrl+Shift+E anywhere on the page |

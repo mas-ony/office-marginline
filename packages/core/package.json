@@ -1,6 +1,6 @@
 {
   "name": "@marginline/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DOCX editor engine, page API and interface state of Marginline, shared by its React and Vue interfaces",
   "keywords": [
     "comments",

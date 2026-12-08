@@ -28,7 +28,7 @@ export {
   type TrackedChangesView,
   type ViewingOptions,
 } from './editor/DocxEditor';
-export { type AutosaveRecord, clearAutosave, loadAutosave, saveAutosave } from './ui/autosave';
+export { adoptAutosave, type AutosaveCopy, type AutosaveRecord, clearAutosave, discardAutosave, loadAutosave, saveAutosave } from './ui/autosave';
 export { DISCARD_PROMPT, MarginlineUI, rootClassOf } from './ui/controller';
 export { type EditorSnapshot, EditorStore } from './ui/store';
 export * from './ui/types';

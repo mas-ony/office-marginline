@@ -13,6 +13,7 @@ import {
   cloneXml,
   el,
   elements,
+  escapeText,
   findAll,
   findFirst,
   parseFragment,
@@ -836,14 +837,11 @@ export function exportDocx(doc: DocxDocument, body: PMNode, opts: ExportOptions 
     const updated = /<dcterms:modified[^>]*>[^<]*<\/dcterms:modified>/.test(core)
       ? core.replace(/(<dcterms:modified[^>]*>)[^<]*(<\/dcterms:modified>)/, `$1${stamp}$2`)
       : core;
-    const withAuthor = opts.author ? updated.replace(/(<cp:lastModifiedBy>)[^<]*(<\/cp:lastModifiedBy>)/, `$1${escapeXml(opts.author)}$2`) : updated;
+    const author = opts.author;
+    // A function, so a `$` in the name is not read as a replacement pattern.
+    const withAuthor = author ? updated.replace(/(<cp:lastModifiedBy>)[^<]*(<\/cp:lastModifiedBy>)/, (_, open: string, close: string) => open + escapeText(author) + close) : updated;
     pkg.setText(corePath, withAuthor);
   }
 
   return pkg.toBytes();
 }
-
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
